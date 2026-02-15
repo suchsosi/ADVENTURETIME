@@ -1,0 +1,671 @@
+"""
+Adventure Time 2D Platformer Game
+Features Finn, collectible hearts, special events, and romantic messages
+"""
+
+import arcade
+import random
+import math
+from enum import Enum
+
+# Constants
+SCREEN_WIDTH = 1200
+SCREEN_HEIGHT = 800
+SCREEN_TITLE = "Adventure Time: Love Quest Platformer 🫶🏾"
+
+# Physics
+GRAVITY = 0.5
+JUMP_SPEED = 20
+MOVEMENT_SPEED = 5
+DASH_SPEED = 8
+
+# Colors
+BACKGROUND_COLOR = arcade.color.LIGHT_BLUE_SKY
+WHITE = arcade.color.WHITE
+BLACK = arcade.color.BLACK
+RED = arcade.color.RED
+YELLOW = arcade.color.YELLOW
+PINK = (255, 192, 203)
+
+
+class GameState(Enum):
+    PLAYING = 1
+    END_SCREEN = 2
+
+
+class Finn(arcade.Sprite):
+    """Main character - Finn from Adventure Time"""
+    
+    def __init__(self, x, y):
+        super().__init__()
+        self.width = 40
+        self.height = 50
+        self.center_x = x
+        self.center_y = y
+        
+        # Finn's appearance (cartoon yellow with blue shirt)
+        self.shape_list = arcade.ShapeElementList()
+        self._create_sprite()
+        
+        # Movement
+        self.velocity_x = 0
+        self.velocity_y = 0
+        self.is_jumping = False
+        self.facing_right = True
+        
+        # Animation
+        self.animation_frame = 0
+        self.animation_timer = 0
+    
+    def _create_sprite(self):
+        """Create Finn sprite using arcade shapes"""
+        # Head (yellow circle)
+        head = arcade.create_ellipse_filled(0, 15, 25, 30, arcade.color.YELLOW)
+        
+        # Body (blue shirt)
+        body = arcade.create_rectangle_filled(0, 0, 20, 20, arcade.color.LIGHT_BLUE)
+        
+        # Legs (yellow)
+        legs = arcade.create_rectangle_filled(0, -15, 15, 15, arcade.color.YELLOW)
+        
+        self.shape_list = arcade.ShapeElementList()
+        self.shape_list.append(head)
+        self.shape_list.append(body)
+        self.shape_list.append(legs)
+    
+    def update(self):
+        """Update Finn's position"""
+        # Apply gravity
+        self.velocity_y -= GRAVITY
+        
+        # Update position
+        self.center_x += self.velocity_x
+        self.center_y += self.velocity_y
+        
+        # Boundary checking
+        if self.center_x < 25:
+            self.center_x = 25
+        if self.center_x > SCREEN_WIDTH - 25:
+            self.center_x = SCREEN_WIDTH - 25
+        
+        # Landing check
+        if self.center_y <= 75:
+            self.center_y = 75
+            self.velocity_y = 0
+            self.is_jumping = False
+    
+    def jump(self):
+        """Make Finn jump"""
+        if not self.is_jumping:
+            self.velocity_y = JUMP_SPEED
+            self.is_jumping = True
+    
+    def move_left(self):
+        """Move left"""
+        self.velocity_x = -MOVEMENT_SPEED
+        self.facing_right = False
+    
+    def move_right(self):
+        """Move right"""
+        self.velocity_x = MOVEMENT_SPEED
+        self.facing_right = True
+    
+    def stop_horizontal(self):
+        """Stop horizontal movement"""
+        self.velocity_x = 0
+    
+    def draw(self):
+        """Draw Finn"""
+        # Apply facing direction
+        scale_x = 1 if self.facing_right else -1
+        
+        # Draw body (blue)
+        arcade.draw_rectangle_filled(
+            self.center_x, self.center_y - 5,
+            20, 20, arcade.color.LIGHT_BLUE
+        )
+        
+        # Draw head (yellow)
+        arcade.draw_circle_filled(
+            self.center_x, self.center_y + 20,
+            15, YELLOW
+        )
+        
+        # Draw eyes
+        eye_y = self.center_y + 22
+        arcade.draw_circle_filled(
+            self.center_x - 6 * scale_x, eye_y, 2, BLACK
+        )
+        arcade.draw_circle_filled(
+            self.center_x + 6 * scale_x, eye_y, 2, BLACK
+        )
+        
+        # Draw signature hat ears (white)
+        arcade.draw_triangle_filled(
+            self.center_x - 12, self.center_y + 32,
+            self.center_x - 8, self.center_y + 38,
+            self.center_x - 6, self.center_y + 32,
+            arcade.color.WHITE
+        )
+        arcade.draw_triangle_filled(
+            self.center_x + 12, self.center_y + 32,
+            self.center_x + 8, self.center_y + 38,
+            self.center_x + 6, self.center_y + 32,
+            arcade.color.WHITE
+        )
+        
+        # Draw legs (yellow)
+        arcade.draw_rectangle_filled(
+            self.center_x - 5, self.center_y - 20,
+            6, 15, YELLOW
+        )
+        arcade.draw_rectangle_filled(
+            self.center_x + 5, self.center_y - 20,
+            6, 15, YELLOW
+        )
+
+
+class Heart(arcade.Sprite):
+    """Collectible heart item"""
+    
+    def __init__(self, x, y):
+        super().__init__()
+        self.center_x = x
+        self.center_y = y
+        self.width = 30
+        self.height = 30
+        self.collected = False
+        self.animation_time = 0
+        self.bob_offset = random.uniform(0, 6.28)
+    
+    def update(self):
+        """Update heart animation (bobbing motion)"""
+        self.animation_time += 0.05
+        self.center_y += math.sin(self.animation_time) * 0.3
+    
+    def draw(self):
+        """Draw heart shape"""
+        cx = self.center_x
+        cy = self.center_y
+        size = 15
+        
+        # Heart shape using circles and triangles
+        # Top lobes
+        arcade.draw_circle_filled(cx - 8, cy + 5, 8, RED)
+        arcade.draw_circle_filled(cx + 8, cy + 5, 8, RED)
+        
+        # Bottom point
+        arcade.draw_triangle_filled(
+            cx - 15, cy + 5,
+            cx + 15, cy + 5,
+            cx, cy - 15,
+            RED
+        )
+    
+    def collides_with_sprite(self, sprite):
+        """Check collision with sprite"""
+        return (abs(self.center_x - sprite.center_x) < 25 and
+                abs(self.center_y - sprite.center_y) < 25)
+
+
+class ParticleEffect:
+    """Particle effect for heart collection"""
+    
+    def __init__(self, x, y, color=RED, count=15):
+        self.particles = []
+        for _ in range(count):
+            angle = random.uniform(0, 6.28)
+            speed = random.uniform(1, 5)
+            self.particles.append({
+                'x': x,
+                'y': y,
+                'vx': math.cos(angle) * speed,
+                'vy': math.sin(angle) * speed,
+                'life': 1.0,
+                'color': color
+            })
+    
+    def update(self):
+        """Update particles"""
+        for particle in self.particles[:]:
+            particle['x'] += particle['vx']
+            particle['y'] += particle['vy']
+            particle['vy'] -= 0.2  # Gravity
+            particle['life'] -= 0.02
+            
+            if particle['life'] <= 0:
+                self.particles.remove(particle)
+    
+    def draw(self):
+        """Draw particles"""
+        for particle in self.particles:
+            alpha = int(255 * particle['life'])
+            color = tuple(int(c * particle['life']) for c in particle['color'])
+            arcade.draw_circle_filled(
+                particle['x'], particle['y'], 3, color
+            )
+    
+    def is_alive(self):
+        """Check if effect is still alive"""
+        return len(self.particles) > 0
+
+
+class PopupMessage:
+    """Temporary popup message"""
+    
+    def __init__(self, text, x, y, duration=180, color=RED):
+        self.text = text
+        self.x = x
+        self.y = y
+        self.life = duration
+        self.max_life = duration
+        self.color = color
+        self.offset_y = 0
+    
+    def update(self):
+        """Update message"""
+        self.life -= 1
+        self.offset_y += 1
+    
+    def draw(self):
+        """Draw message"""
+        if self.life > 0:
+            alpha = self.life / self.max_life
+            # Create color with alpha
+            color = (int(self.color[0] * alpha),
+                    int(self.color[1] * alpha),
+                    int(self.color[2] * alpha))
+            
+            arcade.draw_text(
+                self.text,
+                self.x, self.y + self.offset_y,
+                font_size=14,
+                color=color,
+                anchor_x="center"
+            )
+    
+    def is_alive(self):
+        """Check if message is still alive"""
+        return self.life > 0
+
+
+class Game(arcade.Window):
+    """Main game class"""
+    
+    def __init__(self):
+        super().__init__(SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_TITLE)
+        
+        # Game state
+        self.state = GameState.PLAYING
+        self.score = 0
+        self.game_time = 0
+        
+        # Sprites
+        self.finn = Finn(100, 100)
+        self.hearts = []
+        self.platforms = []
+        
+        # Effects
+        self.particles = []
+        self.popup_messages = []
+        
+        # Input
+        self.keys_pressed = set()
+        
+        # Special events
+        self.sweeney_todd_active = False
+        self.sweeney_todd_time = 0
+        self.ora_ora_active = False
+        self.ora_ora_time = 0
+        
+        # Sounds (placeholder comments)
+        self.sound_enabled = True
+        
+        self._setup_level()
+    
+    def _setup_level(self):
+        """Setup game level"""
+        # Create platforms
+        platform_positions = [
+            (100, 50),    # Ground level
+            (300, 150),
+            (500, 200),
+            (700, 250),
+            (900, 200),
+            (1100, 150),
+            (600, 350),
+            (400, 400),
+        ]
+        
+        self.platforms = platform_positions
+        
+        # Create hearts scattered across level
+        self.hearts = []
+        heart_positions = [
+            (300, 200),
+            (500, 250),
+            (700, 300),
+            (900, 250),
+            (1100, 200),
+            (600, 400),
+            (400, 450),
+            (800, 500),
+        ]
+        
+        for x, y in heart_positions:
+            self.hearts.append(Heart(x, y))
+    
+    def on_key_press(self, key, modifiers):
+        """Handle key press"""
+        self.keys_pressed.add(key)
+        
+        # Jump
+        if key == arcade.key.UP or key == arcade.key.W:
+            self.finn.jump()
+        
+        # Special event: Sweeney Todd
+        if key == arcade.key.S:
+            self.trigger_sweeney_todd()
+        
+        # Sound effect placeholder (jump)
+        if key == arcade.key.UP:
+            # self.play_sound("jump.wav")
+            pass
+    
+    def on_key_release(self, key, modifiers):
+        """Handle key release"""
+        self.keys_pressed.discard(key)
+    
+    def trigger_sweeney_todd(self):
+        """Trigger Sweeney Todd cameo"""
+        if not self.sweeney_todd_active:
+            self.sweeney_todd_active = True
+            self.sweeney_todd_time = 300
+            
+            # Create particles (musical notes effect)
+            for _ in range(20):
+                angle = random.uniform(0, 6.28)
+                speed = random.uniform(0.5, 3)
+                self.particles.append({
+                    'x': self.finn.center_x,
+                    'y': self.finn.center_y,
+                    'vx': math.cos(angle) * speed,
+                    'vy': math.sin(angle) * speed,
+                    'life': 1.0,
+                    'color': (139, 0, 0)  # Dark red
+                })
+            
+            # Add message
+            msg = PopupMessage(
+                "Time to sharpen your love 🖤🔪",
+                self.finn.center_x,
+                self.finn.center_y + 50,
+                duration=180,
+                color=(139, 0, 0)
+            )
+            self.popup_messages.append(msg)
+            
+            # Sound effect placeholder
+            # self.play_sound("sweeney_todd.wav")
+    
+    def trigger_ora_ora(self):
+        """Trigger JoJo reference"""
+        if not self.ora_ora_active:
+            self.ora_ora_active = True
+            self.ora_ora_time = 120
+            
+            # Create explosion effect
+            for _ in range(30):
+                angle = random.uniform(0, 6.28)
+                speed = random.uniform(2, 8)
+                self.particles.append({
+                    'x': SCREEN_WIDTH - 50,
+                    'y': SCREEN_HEIGHT - 50,
+                    'vx': math.cos(angle) * speed,
+                    'vy': math.sin(angle) * speed,
+                    'life': 1.0,
+                    'color': (255, 165, 0)  # Orange
+                })
+            
+            # Sound effect placeholder
+            # self.play_sound("ora_ora.wav")
+    
+    def update(self, delta_time):
+        """Update game logic"""
+        self.game_time += 1
+        
+        # Update Finn based on input
+        if arcade.key.LEFT in self.keys_pressed or arcade.key.A in self.keys_pressed:
+            self.finn.move_left()
+        elif arcade.key.RIGHT in self.keys_pressed or arcade.key.D in self.keys_pressed:
+            self.finn.move_right()
+        else:
+            self.finn.stop_horizontal()
+        
+        # Update Finn physics
+        self.finn.update()
+        
+        # Platform collision
+        for px, py in self.platforms:
+            if (self.finn.center_y - 25 <= py and
+                self.finn.velocity_y <= 0 and
+                abs(self.finn.center_x - px) < 80):
+                self.finn.center_y = py + 25
+                self.finn.velocity_y = 0
+                self.finn.is_jumping = False
+        
+        # Update hearts and check collision
+        for heart in self.hearts[:]:
+            heart.update()
+            
+            if heart.collides_with_sprite(self.finn):
+                self.hearts.remove(heart)
+                self.score += 1
+                
+                # Create particle effect
+                effect = ParticleEffect(heart.center_x, heart.center_y, RED, 20)
+                self.particles.extend(effect.particles)
+                
+                # Random romantic message
+                messages = [
+                    "You make my heart skip a beat 🫶🏾",
+                    "Finn whispers: I love you!",
+                    "Princess Bubblegum approves 💌",
+                    "My love for you never ends ✨",
+                    "You're my greatest adventure 🗡️💕",
+                    "Forever and always 🌙⭐"
+                ]
+                msg = PopupMessage(
+                    random.choice(messages),
+                    heart.center_x,
+                    heart.center_y + 40,
+                    duration=150,
+                    color=PINK
+                )
+                self.popup_messages.append(msg)
+                
+                # Sound effect placeholder
+                # self.play_sound("collect_heart.wav")
+        
+        # Check if Finn reached top-right corner
+        if self.finn.center_x > SCREEN_WIDTH - 100 and self.finn.center_y > SCREEN_HEIGHT - 100:
+            self.trigger_ora_ora()
+        
+        # Update special events
+        if self.sweeney_todd_active:
+            self.sweeney_todd_time -= 1
+            if self.sweeney_todd_time <= 0:
+                self.sweeney_todd_active = False
+        
+        if self.ora_ora_active:
+            self.ora_ora_time -= 1
+            if self.ora_ora_time <= 0:
+                self.ora_ora_active = False
+        
+        # Update particles
+        for particle in self.particles[:]:
+            particle['x'] += particle['vx']
+            particle['y'] += particle['vy']
+            particle['vy'] -= 0.2
+            particle['life'] -= 0.02
+            
+            if particle['life'] <= 0:
+                self.particles.remove(particle)
+        
+        # Update messages
+        for msg in self.popup_messages[:]:
+            msg.update()
+            if not msg.is_alive():
+                self.popup_messages.remove(msg)
+        
+        # Check end condition (all hearts collected)
+        if len(self.hearts) == 0:
+            self.state = GameState.END_SCREEN
+    
+    def on_draw(self):
+        """Render the game"""
+        arcade.start_render()
+        arcade.set_background_color(BACKGROUND_COLOR)
+        
+        if self.state == GameState.PLAYING:
+            self._draw_playing()
+        elif self.state == GameState.END_SCREEN:
+            self._draw_end_screen()
+    
+    def _draw_playing(self):
+        """Draw playing state"""
+        # Draw platforms
+        for px, py in self.platforms:
+            arcade.draw_rectangle_filled(
+                px, py, 160, 20, arcade.color.DARK_GREEN
+            )
+            arcade.draw_rectangle_outline(
+                px, py, 160, 20, arcade.color.BLACK, 2
+            )
+        
+        # Draw hearts
+        for heart in self.hearts:
+            heart.draw()
+        
+        # Draw Finn
+        self.finn.draw()
+        
+        # Draw particles
+        for particle in self.particles:
+            arcade.draw_circle_filled(
+                particle['x'], particle['y'], 3, particle['color']
+            )
+        
+        # Draw messages
+        for msg in self.popup_messages:
+            msg.draw()
+        
+        # Draw Sweeney Todd effect
+        if self.sweeney_todd_active:
+            arcade.draw_text(
+                "♪ 🖤 ♪",
+                self.finn.center_x - 30, self.finn.center_y + 60,
+                font_size=24,
+                color=arcade.color.DARK_RED,
+                anchor_x="center"
+            )
+        
+        # Draw ORA ORA effect
+        if self.ora_ora_active:
+            size = 200 * (1 - self.ora_ora_time / 120)
+            arcade.draw_text(
+                "ORA ORA!",
+                SCREEN_WIDTH - 100, SCREEN_HEIGHT - 100,
+                font_size=int(48 + size),
+                color=arcade.color.YELLOW,
+                anchor_x="center"
+            )
+        
+        # Draw score
+        arcade.draw_text(
+            f"Hearts: {self.score}",
+            20, SCREEN_HEIGHT - 40,
+            font_size=24,
+            color=RED,
+            anchor_x="left"
+        )
+        
+        # Draw controls info
+        arcade.draw_text(
+            "Arrow Keys: Move | Up: Jump | S: Special",
+            20, 20,
+            font_size=12,
+            color=BLACK,
+            anchor_x="left"
+        )
+    
+    def _draw_end_screen(self):
+        """Draw end screen"""
+        # Draw background
+        arcade.draw_rectangle_filled(
+            SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2,
+            SCREEN_WIDTH, SCREEN_HEIGHT, arcade.color.DARK_BLUE
+        )
+        
+        # Draw falling hearts
+        for i in range(15):
+            x = (self.game_time * 2 + i * 80) % SCREEN_WIDTH
+            y = SCREEN_HEIGHT - (self.game_time + i * 50) % SCREEN_HEIGHT
+            
+            # Draw heart
+            cx, cy = x, y
+            arcade.draw_circle_filled(cx - 8, cy + 5, 8, RED)
+            arcade.draw_circle_filled(cx + 8, cy + 5, 8, RED)
+            arcade.draw_triangle_filled(cx - 15, cy + 5, cx + 15, cy + 5, cx, cy - 15, RED)
+        
+        # Draw message
+        arcade.draw_text(
+            "Castle of Love reached!",
+            SCREEN_WIDTH // 2, SCREEN_HEIGHT - 150,
+            font_size=48,
+            color=arcade.color.YELLOW,
+            anchor_x="center",
+            bold=True
+        )
+        
+        arcade.draw_text(
+            "I love you, sunshine 🫶🏾",
+            SCREEN_WIDTH // 2, SCREEN_HEIGHT - 220,
+            font_size=36,
+            color=PINK,
+            anchor_x="center"
+        )
+        
+        arcade.draw_text(
+            f"Hearts Collected: {self.score}",
+            SCREEN_WIDTH // 2, SCREEN_HEIGHT - 300,
+            font_size=28,
+            color=arcade.color.LIGHT_BLUE,
+            anchor_x="center"
+        )
+        
+        arcade.draw_text(
+            "Press SPACE to restart or ESC to quit",
+            SCREEN_WIDTH // 2, 50,
+            font_size=16,
+            color=WHITE,
+            anchor_x="center"
+        )
+    
+    def play_sound(self, sound_file):
+        """Placeholder for sound playback"""
+        if self.sound_enabled:
+            # In a real implementation:
+            # sound = arcade.load_sound(sound_file)
+            # arcade.play_sound(sound)
+            pass
+
+
+def main():
+    """Main function"""
+    app = Game()
+    arcade.run()
+
+
+if __name__ == "__main__":
+    main()
